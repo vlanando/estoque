@@ -86,6 +86,7 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 .kp button{padding:13px 0;font-size:21px;background:#fff;color:var(--tx);border:1px solid var(--bd)}
 .kp button.op{color:var(--blue)}.kp button.eq{grid-row:span 2;background:var(--blue);color:#fff;border-color:var(--blue)}.kp button.z{grid-column:span 2}
+.by{font-size:11px;color:var(--mut);margin-top:2px}.by:empty{display:none}
 .sres{margin-top:8px;max-height:34vh;overflow:auto}
 .sres .none{color:var(--mut);font-size:13px;padding:4px 0}
 .sr{display:block;width:100%;text-align:left;background:#fff;color:var(--tx);border:1px solid var(--bd);margin-bottom:6px;font-weight:500;padding:10px 12px;font-size:14px}
@@ -97,9 +98,14 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 <h1>Controlador 10</h1>
 <p class="sub" id="sub">Importe o saldo do sistema e digite o físico.</p>
 <div class="updrow"><button class="sec" id="upd">Atualizar app</button><span id="updmsg"></span></div>
-<div style="margin:-4px 0 12px"><span id="sync" class="syncs"></span></div>
+<div style="margin:-4px 0 6px"><span id="sync" class="syncs"></span></div>
+<div id="who" style="font-size:12px;color:var(--mut);margin:0 0 12px"></div>
 <button class="sec hide" id="pcoff" style="margin:0 0 12px">Sair do modo painel</button>
 <details class="card" id="syncd"><summary>Sincronização com o PC</summary>
+<label style="margin-top:0">Seu nome (quem está contando)</label>
+<input type="text" id="sname" maxlength="30" placeholder="ex.: Ana" autocomplete="off">
+<div class="btns"><button class="sec" id="snsave">Salvar nome</button></div>
+<div class="err" id="snmsg" style="color:var(--ok)"></div>
 <label>Código da contagem (o mesmo no PC e no celular)</label>
 <input type="text" id="scode" placeholder="ex.: loja10-k7q2m9x4" autocapitalize="off" autocomplete="off" autocorrect="off">
 <div class="btns"><button class="sec" id="sgen">Gerar código</button><button id="ssave">Conectar</button></div>
@@ -138,6 +144,12 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 <button class="sec more hide" id="more">Carregar mais</button>
 <div class="dock"><button id="bscan">Escanear</button><button class="sec" id="xls">Exportar</button><button class="sec" id="rst">Nova</button></div>
 <div id="scan" class="ov hide"><video id="vid" playsinline muted></video><div class="reticle"></div><div class="sbar" id="sm"></div><div class="sctl"><input type="text" id="man" placeholder="Digitar código"><button id="mok">OK</button><button class="sec hide" id="undo">-1</button><button class="sec" id="cls">Fechar</button></div></div>
+<div id="exm" class="ov2 hide"><div class="mbox" style="max-height:94vh;overflow:auto"><h2 style="margin:0 0 4px;font-size:17px">Mensagem da contagem</h2><div class="qinf" id="exinf"></div>
+<textarea id="extx" readonly style="width:100%;min-height:240px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--bd);border-radius:10px;padding:10px;background:#fff;color:var(--tx);box-sizing:border-box"></textarea>
+<div class="err" id="exmsg" style="margin:6px 0 0;color:var(--ok)"></div>
+<div class="btns" style="margin-top:8px"><button class="sec" id="exc">Fechar</button><button class="sec" id="exy">Copiar</button><button id="exs">Enviar</button></div>
+<button class="sec" id="exx" style="margin-top:8px;width:100%">Baixar planilha (.xlsx)</button>
+</div></div>
 <div id="qm" class="ov2 hide"><div class="mbox" style="max-height:96vh;overflow:auto"><div class="ncode" id="qc"></div><div class="desc" id="qdsc" style="margin:2px 0 6px"></div><div class="qinf" id="qinf"></div>
 <div class="qdisp"><div id="qexp"></div><div id="qres">0</div></div>
 <div class="kp" id="kp"><button class="" data-k="C">C</button><button class="op" data-k="/">÷</button><button class="op" data-k="*">×</button><button class="op" data-k="B">⌫</button><button class="" data-k="7">7</button><button class="" data-k="8">8</button><button class="" data-k="9">9</button><button class="op" data-k="-">−</button><button class="" data-k="4">4</button><button class="" data-k="5">5</button><button class="" data-k="6">6</button><button class="op" data-k="+">+</button><button class="" data-k="1">1</button><button class="" data-k="2">2</button><button class="" data-k="3">3</button><button class="eq" data-k="=">=</button><button class="z" data-k="0">0</button><button class="" data-k=".">,</button></div>
@@ -152,12 +164,16 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 </div>
 </div>
 
+<div id="nm" class="ov2 hide"><div class="mbox"><h2 style="margin:0 0 4px;font-size:18px">Quem está contando?</h2><div class="qinf">Digite seu nome. Ele aparece para a equipe no painel e na mensagem da contagem.</div>
+<input type="text" id="nmi" maxlength="30" placeholder="Seu nome" autocomplete="off"><div class="err" id="nme"></div><button class="full" id="nmok" style="margin-top:10px">Começar</button></div></div>
 <script>
 var raw=[],items=[],KEY="contador_estoque_v1",flt="all",lim=60,PAGE=60;
 var $=function(i){return document.getElementById(i)};
 var skipped={},DBURL=String(window.CTL_DB||"").replace(/\/+$/,""),DB={},Q=[],tm={},idxK={},importing=false,es=null,rcT=null;
 var CODE=(function(){try{return localStorage.getItem("ctl_code")||""}catch(e){return ""}})();
 var PC=(function(){try{if(/#painel/.test(location.hash))localStorage.setItem("ctl_pc","1");return localStorage.getItem("ctl_pc")==="1"&&!(window.matchMedia&&matchMedia("(pointer:coarse)").matches)}catch(e){return false}})();
+var ME=(function(){try{return(localStorage.getItem("ctl_nome")||"").slice(0,30)}catch(e){return ""}})();
+var DEV=(function(){try{var d=localStorage.getItem("ctl_dev");if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem("ctl_dev",d)}return d}catch(e){return "x"+Math.random().toString(36).slice(2,8)}})();
 var SYNC=/^https:\/\/.+/.test(DBURL)&&!/SEU-PROJETO/.test(DBURL)&&CODE.length>=8;
 function num(v){if(typeof v==="number")return v;if(v==null||v==="")return NaN;var s=String(v).trim().replace(/\s/g,"");if(/,\d{1,3}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)}
 function fmt(n){return isNaN(n)?"":n.toLocaleString("pt-BR",{maximumFractionDigits:3})}
@@ -251,7 +267,7 @@ function render(){
   if(n>=lim)continue;
   n++;
   var c=st(it)[1];
-  html+='<div class="it '+c+'" id="r'+i+'"><div class="cod">'+esc(it.cod)+(it.novo?' <span class="nv">NOVO</span>':'')+'</div><div class="desc">'+esc(it.desc)+'</div><div class="line"><div class="sys">Sistema<b>'+fmt(it.sys)+'</b></div><input type="text" inputmode="decimal" placeholder="Físico" data-i="'+i+'" value="'+esc(it.phy)+'"'+(PC?' readonly':'')+'></div><div class="diff '+c+'" id="d'+i+'">'+diffTxt(it)+'</div></div>';
+  html+='<div class="it '+c+'" id="r'+i+'"><div class="cod">'+esc(it.cod)+(it.novo?' <span class="nv">NOVO</span>':'')+'</div><div class="desc">'+esc(it.desc)+'</div><div class="by" id="b'+i+'">'+esc(byTxt(it))+'</div><div class="line"><div class="sys">Sistema<b>'+fmt(it.sys)+'</b></div><input type="text" inputmode="decimal" placeholder="Físico" data-i="'+i+'" value="'+esc(it.phy)+'"'+(PC?' readonly':'')+'></div><div class="diff '+c+'" id="d'+i+'">'+diffTxt(it)+'</div></div>';
  }
  $("tb").innerHTML=html||'<div class="card" style="text-align:center;color:var(--mut)">Nada para mostrar.</div>';
  $("more").classList.toggle("hide",tot<=lim);
@@ -280,9 +296,39 @@ $("chips").onclick=function(e){
 };
 $("more").onclick=function(){lim+=PAGE;render()};
 $("rst").onclick=function(){if(SYNC&&PC){importing=true;$("up").classList.remove("hide");$("imp").classList.remove("hide");$("icancel").classList.toggle("hide",!items.length);window.scrollTo(0,0);return}if(SYNC){alert("Neste modo a lista vem do PC e a contagem é compartilhada.");return}if(confirm("Apagar a contagem atual e importar outra planilha?")){items=[];try{localStorage.removeItem(KEY)}catch(e){}$("list").classList.add("hide");$("up").classList.remove("hide");$("map").classList.add("hide");$("file").value=""}};
+function countedItems(){return items.filter(function(it){return !isNaN(num(it.phy))})}
+function dfmt(d){return(d>0?"+":d<0?"−":"")+fmt(Math.abs(d))}
+function buildMsg(){
+ var L=countedItems(),d=new Date(),ok=0,dv=0,lines=[],who={};
+ L.forEach(function(it){var n=(SYNC&&DB.quem&&DB.quem[K(it)])||ME;if(n)who[n]=(who[n]||0)+1});
+ var many=Object.keys(who).length>1;
+ L.forEach(function(it){
+  var p=num(it.phy),df=Math.round((p-it.sys)*1e6)/1e6;
+  if(df===0)ok++;else dv++;
+  lines.push((df===0?"✅ ":"⚠️ ")+it.desc+" ["+it.cod+"] — "+fmt(p)+" (sis. "+fmt(it.sys)+(df===0?"":", dif. "+dfmt(df))+")"+(it.novo?" *novo*":"")+(many&&SYNC&&DB.quem&&DB.quem[K(it)]?" · "+DB.quem[K(it)]:""));
+ });
+ return "*Contagem de estoque - Loja 10*\n"+d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+"\n"+L.length+" contados • "+ok+" conferidos • "+dv+" com divergência\n"+(Object.keys(who).length?"Contado por: "+Object.keys(who).map(function(n){return n+" ("+who[n]+")"}).join(", ")+"\n":"")+"\n"+lines.join("\n");
+}
 $("xls").onclick=function(){
- var rows=[["Código","Descrição","Sistema","Físico","Diferença","Status","Obs."]];
- items.forEach(function(it){var p=num(it.phy);if(isNaN(p))p="";rows.push([it.cod,it.desc,it.sys,p,p===""?"":p-it.sys,st(it)[0],it.novo?"Cadastrado na contagem":""])});
+ var n=countedItems().length;
+ if(!n){alert("Nenhum produto foi contado ainda.");return}
+ $("extx").value=buildMsg();$("exinf").textContent="Só os produtos contados ("+n+"). Toque em Enviar ou Copiar.";$("exmsg").textContent="";
+ $("exm").classList.remove("hide");
+};
+$("exc").onclick=function(){$("exm").classList.add("hide")};
+$("exy").onclick=function(){
+ var t=$("extx").value,done=function(){$("exmsg").textContent="Copiado! Agora é só colar na conversa."};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done).catch(function(){fb()});else fb();
+ function fb(){var x=$("extx");x.removeAttribute("readonly");x.focus();x.select();try{document.execCommand("copy");done()}catch(e){$("exmsg").textContent="Segure o texto e escolha Copiar."}x.setAttribute("readonly","")}
+};
+$("exs").onclick=function(){
+ var t=$("extx").value;
+ if(navigator.share){navigator.share({text:t}).catch(function(){})}
+ else window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank");
+};
+$("exx").onclick=function(){
+ var rows=[["Código","Descrição","Sistema","Contado","Diferença","Status","Obs."]];
+ countedItems().forEach(function(it){var p=num(it.phy);rows.push([it.cod,it.desc,it.sys,p,p-it.sys,st(it)[0],it.novo?"Cadastrado na contagem":""])});
  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Contagem");
  XLSX.writeFile(wb,"contagem-estoque.xlsx");
 };
@@ -489,18 +535,20 @@ function mutSet(i,val){
  var it=items[i];it.phy=val;save();
  if(!SYNC)return;
  clearTimeout(tm[i]);
- tm[i]=setTimeout(function(){delete tm[i];var n=num(val);qOp("cont/"+enc(K(it)),(val===""||isNaN(n))?"null":String(n))},500);
+ tm[i]=setTimeout(function(){delete tm[i];var n=num(val);var has=!(val===""||isNaN(n));qOp("cont/"+enc(K(it)),has?String(n):"null");markBy(it,has)},500);
 }
 function mutInc(i,d){
  var it=items[i],n=Math.round(((num(it.phy)||0)+d)*1e6)/1e6;it.phy=n>0?String(n):"";save();
  if(!SYNC)return;
  var p="cont/"+enc(K(it));
  if(n>0)qOp(p,JSON.stringify({".sv":{"increment":d}}));else qOp(p,"null");
+ markBy(it,n>0);
 }
 function newSync(it){
  if(!SYNC)return;
  qOp("novos/"+enc(K(it)),JSON.stringify({c:it.cod,d:it.desc,s:it.sys}));
  qOp("cont/"+enc(K(it)),String(num(it.phy)||0));
+ markBy(it,true);
 }
 function setAt(path,data,merge){
  var ps=path.split("/").filter(Boolean),o=DB,i;
@@ -558,8 +606,9 @@ function onEv(e,merge){
  var ps=setAt(m.path||"/",m.data,merge),top=ps[0];
  if(top==="cont"&&ps.length>=2)applyCount(ps[1]);
  else if(top==="cont")applyAll();
- else if(top!=="meta")rebuildSoon();
- live();
+ else if(top==="quem"){if(ps.length>=2){var bi=idxK[ps[1]];if(bi!==undefined)touchBy(bi)}else items.forEach(function(_,j){touchBy(j)})}
+ else if(top!=="meta"&&top!=="pessoas")rebuildSoon();
+ whoSoon();live();
 }
 function connect(){
  setStat("Conectando…","");
@@ -585,7 +634,8 @@ function publishList(list){
   nn={};Object.keys(nv).forEach(function(k){if(!inList[k])nn[k]=nv[k]});
   if(!Object.keys(nc).length)nc=null;if(!Object.keys(nn).length)nn=null;
  }
- var body={lista:list.map(function(x){return{c:x.cod,d:x.desc,s:+x.sys||0,b:x.bar||""}}),cont:nc,novos:nn,meta:{rev:Date.now(),n:list.length}};
+ var nq=null;if(nc){nq={};var qq=DB.quem||{};Object.keys(nc).forEach(function(k){if(qq[k])nq[k]=qq[k]});if(!Object.keys(nq).length)nq=null}
+ var body={lista:list.map(function(x){return{c:x.cod,d:x.desc,s:+x.sys||0,b:x.bar||""}}),cont:nc,novos:nn,quem:nq,meta:{rev:Date.now(),n:list.length}};
  $("err").textContent="";$("updmsg").textContent="Enviando relatório…";
  fetch(base()+".json",{method:"PATCH",body:JSON.stringify(body)}).then(function(r){
   if(!r.ok)throw new Error("erro "+r.status);
@@ -604,7 +654,9 @@ $("ssave").onclick=function(){
 $("pcmode").onchange=function(){lsSet("ctl_pc",this.checked?"1":"");if(!this.checked){try{history.replaceState(null,"",location.pathname)}catch(e){}}location.reload()};
 $("pcoff").onclick=function(){lsSet("ctl_pc","");try{history.replaceState(null,"",location.pathname)}catch(e){}location.reload()};
 function initUI(){
- $("pcmode").checked=PC;$("scode").value=CODE;
+ $("pcmode").checked=PC;$("scode").value=CODE;$("sname").value=ME;
+ if(!PC&&!ME)$("nm").classList.remove("hide");
+ renderWho();
  if(!DBURL||/SEU-PROJETO/.test(DBURL))$("serr").textContent="Falta configurar o arquivo config.js com o endereço do Firebase.";
  if(PC){
   document.body.classList.add("pc");$("pcoff").classList.remove("hide");PAGE=200;lim=200;flt="div";
@@ -621,10 +673,43 @@ function initUI(){
 }
 function startSync(){
  if(!SYNC)return;
- connect();flushQ();
+ connect();flushQ();beat();setInterval(beat,45000);
  window.addEventListener("online",function(){connect();flushQ()});
- document.addEventListener("visibilitychange",function(){if(!document.hidden){connect();flushQ()}});
+ document.addEventListener("visibilitychange",function(){if(!document.hidden){connect();flushQ();beat()}});
 }
+
+/* ---------- Nome de quem está contando ---------- */
+function byTxt(it){var n=SYNC&&DB.quem?DB.quem[K(it)]:"";return n?"por "+n:""}
+function touchBy(i){var e=$("b"+i);if(e&&items[i])e.textContent=byTxt(items[i])}
+function markBy(it,on){
+ if(!SYNC||(on&&!ME))return;
+ var k=K(it);DB.quem=DB.quem||{};
+ if(on){DB.quem[k]=ME;qOp("quem/"+enc(k),JSON.stringify(ME))}else{delete DB.quem[k];qOp("quem/"+enc(k),"null")}
+ var i=idxK[k];if(i!==undefined)touchBy(i);whoSoon();
+}
+var whT=null;
+function whoSoon(){clearTimeout(whT);whT=setTimeout(renderWho,300)}
+function renderWho(){
+ var el=$("who");if(!el)return;
+ if(!SYNC){el.textContent=ME?"Contando como: "+ME:"";return}
+ var P=DB.pessoas||{},Qm=DB.quem||{},cnt={},seen={},now=Date.now(),parts=[];
+ Object.keys(Qm).forEach(function(k){var n=Qm[k];if(n)cnt[n]=(cnt[n]||0)+1});
+ Object.keys(P).forEach(function(d){var x=P[d];if(x&&x.n)seen[x.n]=Math.max(seen[x.n]||0,+x.t||0)});
+ Object.keys(cnt).forEach(function(n){if(!(n in seen))seen[n]=0});
+ Object.keys(seen).sort().forEach(function(n){var on=now-seen[n]<120000;parts.push((on?"🟢 ":"⚪ ")+n+" — "+(cnt[n]||0)+((cnt[n]||0)===1?" item":" itens"))});
+ el.textContent=parts.length?"Contadores: "+parts.join("   "):"";
+}
+function beat(){
+ if(!SYNC||PC||!ME||document.hidden)return;
+ fetch(base()+"/pessoas/"+enc(DEV)+".json",{method:"PUT",body:JSON.stringify({n:ME,t:{".sv":"timestamp"}})}).catch(function(){});
+}
+function setName(v){
+ v=String(v).trim().replace(/\s+/g," ").slice(0,30);if(!v)return false;
+ lsSet("ctl_nome",v);ME=v;beat();renderWho();return true;
+}
+$("nmok").onclick=function(){if(setName($("nmi").value)){$("nm").classList.add("hide");$("sname").value=ME}else $("nme").textContent="Digite seu nome para continuar."};
+$("nmi").onkeydown=function(e){if(e.key==="Enter")$("nmok").onclick()};
+$("snsave").onclick=function(){$("snmsg").textContent=setName($("sname").value)?"Nome salvo: "+ME:""};
 
 /* ---------- Atualizar app / relatório do servidor ---------- */
 function sigOf(r){return (r.headers.get("etag")||"")+"|"+(r.headers.get("last-modified")||"")}
