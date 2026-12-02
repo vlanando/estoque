@@ -147,7 +147,8 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 <div id="exm" class="ov2 hide"><div class="mbox" style="max-height:94vh;overflow:auto"><h2 style="margin:0 0 4px;font-size:17px">Mensagem da contagem</h2><div class="qinf" id="exinf"></div>
 <textarea id="extx" readonly style="width:100%;min-height:240px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--bd);border-radius:10px;padding:10px;background:#fff;color:var(--tx);box-sizing:border-box"></textarea>
 <div class="err" id="exmsg" style="margin:6px 0 0;color:var(--ok)"></div>
-<div class="btns" style="margin-top:8px"><button class="sec" id="exc">Fechar</button><button class="sec" id="exy">Copiar</button><button id="exs">Enviar</button></div>
+<button id="exs" style="width:100%;margin-top:8px;background:#1da851">Enviar pelo WhatsApp</button>
+<div class="btns" style="margin-top:8px"><button class="sec" id="exc">Fechar</button><button class="sec" id="exy">Copiar</button></div>
 <button class="sec" id="exx" style="margin-top:8px;width:100%">Baixar planilha (.xlsx)</button>
 </div></div>
 <div id="qm" class="ov2 hide"><div class="mbox" style="max-height:96vh;overflow:auto"><div class="ncode" id="qc"></div><div class="desc" id="qdsc" style="margin:2px 0 6px"></div><div class="qinf" id="qinf"></div>
@@ -173,6 +174,8 @@ var skipped={},DBURL=String(window.CTL_DB||"").replace(/\/+$/,""),DB={},Q=[],tm=
 var CODE=(function(){try{return localStorage.getItem("ctl_code")||""}catch(e){return ""}})();
 var PC=(function(){try{if(/#painel/.test(location.hash))localStorage.setItem("ctl_pc","1");return localStorage.getItem("ctl_pc")==="1"&&!(window.matchMedia&&matchMedia("(pointer:coarse)").matches)}catch(e){return false}})();
 var ME=(function(){try{return(localStorage.getItem("ctl_nome")||"").slice(0,30)}catch(e){return ""}})();
+var MINE=(function(){try{return JSON.parse(localStorage.getItem("ctl_mine")||"{}")||{}}catch(e){return {}}})();
+function saveMine(){try{localStorage.setItem("ctl_mine",JSON.stringify(MINE))}catch(e){}}
 var DEV=(function(){try{var d=localStorage.getItem("ctl_dev");if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem("ctl_dev",d)}return d}catch(e){return "x"+Math.random().toString(36).slice(2,8)}})();
 var SYNC=/^https:\/\/.+/.test(DBURL)&&!/SEU-PROJETO/.test(DBURL)&&CODE.length>=8;
 function num(v){if(typeof v==="number")return v;if(v==null||v==="")return NaN;var s=String(v).trim().replace(/\s/g,"");if(/,\d{1,3}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)}
@@ -298,21 +301,29 @@ $("more").onclick=function(){lim+=PAGE;render()};
 $("rst").onclick=function(){if(SYNC&&PC){importing=true;$("up").classList.remove("hide");$("imp").classList.remove("hide");$("icancel").classList.toggle("hide",!items.length);window.scrollTo(0,0);return}if(SYNC){alert("Neste modo a lista vem do PC e a contagem é compartilhada.");return}if(confirm("Apagar a contagem atual e importar outra planilha?")){items=[];try{localStorage.removeItem(KEY)}catch(e){}$("list").classList.add("hide");$("up").classList.remove("hide");$("map").classList.add("hide");$("file").value=""}};
 function countedItems(){return items.filter(function(it){return !isNaN(num(it.phy))})}
 function dfmt(d){return(d>0?"+":d<0?"−":"")+fmt(Math.abs(d))}
+function ownerOf(it){var k=K(it);return(DB.quem&&DB.quem[k])||MINE[k]||""}
+function mineItems(){
+ var L=countedItems();
+ if(!SYNC||PC)return L;
+ return L.filter(function(it){return !!ME&&ownerOf(it)===ME});
+}
 function buildMsg(){
- var L=countedItems(),d=new Date(),ok=0,dv=0,lines=[],who={};
- L.forEach(function(it){var n=(SYNC&&DB.quem&&DB.quem[K(it)])||ME;if(n)who[n]=(who[n]||0)+1});
- var many=Object.keys(who).length>1;
- L.forEach(function(it){
+ var ok=[],dv=[];
+ mineItems().forEach(function(it){
   var p=num(it.phy),df=Math.round((p-it.sys)*1e6)/1e6;
-  if(df===0)ok++;else dv++;
-  lines.push((df===0?"✅ ":"⚠️ ")+it.desc+" ["+it.cod+"] — "+fmt(p)+" (sis. "+fmt(it.sys)+(df===0?"":", dif. "+dfmt(df))+")"+(it.novo?" *novo*":"")+(many&&SYNC&&DB.quem&&DB.quem[K(it)]?" · "+DB.quem[K(it)]:""));
+  (df===0?ok:dv).push((it.desc||it.cod)+" F: "+fmt(p)+"   S: "+fmt(it.sys));
  });
- return "*Contagem de estoque - Loja 10*\n"+d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+"\n"+L.length+" contados • "+ok+" conferidos • "+dv+" com divergência\n"+(Object.keys(who).length?"Contado por: "+Object.keys(who).map(function(n){return n+" ("+who[n]+")"}).join(", ")+"\n":"")+"\n"+lines.join("\n");
+ var out=[];
+ if(ok.length)out.push("ok\ud83d\udc7d\n\n"+ok.join("\n"));
+ if(dv.length)out.push("divergencia\ud83d\ude28\n\n"+dv.join("\n"));
+ return out.join("\n\n\n");
 }
 $("xls").onclick=function(){
- var n=countedItems().length;
- if(!n){alert("Nenhum produto foi contado ainda.");return}
- $("extx").value=buildMsg();$("exinf").textContent="Só os produtos contados ("+n+"). Toque em Enviar ou Copiar.";$("exmsg").textContent="";
+ var n=mineItems().length,own=SYNC&&!PC;
+ if(!n){alert(own?"Voc\u00ea ainda n\u00e3o contou nenhum produto.":"Nenhum produto foi contado ainda.");return}
+ $("extx").value=buildMsg();
+ $("exinf").textContent=(own?"S\u00f3 os produtos contados por voc\u00ea ("+ME+"): ":"Produtos contados: ")+n+". Toque em WhatsApp ou Copiar.";
+ $("exmsg").textContent="";
  $("exm").classList.remove("hide");
 };
 $("exc").onclick=function(){$("exm").classList.add("hide")};
@@ -322,15 +333,16 @@ $("exy").onclick=function(){
  function fb(){var x=$("extx");x.removeAttribute("readonly");x.focus();x.select();try{document.execCommand("copy");done()}catch(e){$("exmsg").textContent="Segure o texto e escolha Copiar."}x.setAttribute("readonly","")}
 };
 $("exs").onclick=function(){
- var t=$("extx").value;
- if(navigator.share){navigator.share({text:t}).catch(function(){})}
- else window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank");
+ var t=$("extx").value,u="https://wa.me/?text="+encodeURIComponent(t);
+ if(u.length<=8000){window.open(u,"_blank");return}
+ if(navigator.share){navigator.share({text:t}).catch(function(){});return}
+ $("exy").onclick();
 };
 $("exx").onclick=function(){
  var rows=[["Código","Descrição","Sistema","Contado","Diferença","Status","Obs."]];
- countedItems().forEach(function(it){var p=num(it.phy);rows.push([it.cod,it.desc,it.sys,p,p-it.sys,st(it)[0],it.novo?"Cadastrado na contagem":""])});
+ mineItems().forEach(function(it){var p=num(it.phy);rows.push([it.cod,it.desc,it.sys,p,p-it.sys,st(it)[0],it.novo?"Cadastrado na contagem":""])});
  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Contagem");
- XLSX.writeFile(wb,"contagem-estoque.xlsx");
+ XLSX.writeFile(wb,"contagem-estoque"+(SYNC&&!PC&&ME?"-"+sn(ME).replace(/[^a-z0-9]+/g,"-"):"")+".xlsx");
 };
 var stream=null,det=null,zx=null,scanning=false,paused=false,lastCode="",lastT=0,pend="",ac=null,lastIdx=-1;
 function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?1100:300;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+(ok?.12:.35))}catch(e){}try{if(navigator.vibrate)navigator.vibrate(ok?40:[80,60,80])}catch(e){}}
@@ -684,7 +696,7 @@ function touchBy(i){var e=$("b"+i);if(e&&items[i])e.textContent=byTxt(items[i])}
 function markBy(it,on){
  if(!SYNC||(on&&!ME))return;
  var k=K(it);DB.quem=DB.quem||{};
- if(on){DB.quem[k]=ME;qOp("quem/"+enc(k),JSON.stringify(ME))}else{delete DB.quem[k];qOp("quem/"+enc(k),"null")}
+ if(on){DB.quem[k]=ME;MINE[k]=ME;qOp("quem/"+enc(k),JSON.stringify(ME))}else{delete DB.quem[k];delete MINE[k];qOp("quem/"+enc(k),"null")}saveMine();
  var i=idxK[k];if(i!==undefined)touchBy(i);whoSoon();
 }
 var whT=null;
