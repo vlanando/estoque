@@ -1,4 +1,4 @@
-const V="estoque-v1";
+const V="controlador10-v5";
 const CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"];
 const CDN=["https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js","https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
 self.addEventListener("install",e=>{
@@ -13,6 +13,7 @@ self.addEventListener("activate",e=>{
 });
 self.addEventListener("fetch",e=>{
   if(e.request.method!=="GET")return;
+  if(/relatorio\.|firebaseio\.com|firebasedatabase\.app/i.test(e.request.url))return; // relatório sempre da internet, nunca guardado no cache
   e.respondWith(
     fetch(e.request).then(r=>{
       if(r&&(r.ok||r.type==="opaque")){const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp))}

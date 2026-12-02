@@ -1,13 +1,13 @@
 {
- "name": "Contador de Estoque",
- "short_name": "Estoque",
- "description": "Contagem de estoque com leitor de c\u00f3digo de barras",
+ "name": "Controlador 10",
+ "short_name": "Controlador 10",
+ "description": "Controlador de estoque da Loja 10 com leitor de código de barras",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
- "background_color": "#f6f5ff",
- "theme_color": "#3b6cf6",
+ "background_color": "#f7f9fc",
+ "theme_color": "#2563eb",
  "lang": "pt-BR",
  "icons": [
   {
