@@ -80,6 +80,12 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 .pc .wrap{max-width:1100px}.pc .dock{max-width:1100px}
 .pc #tb{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}.pc .it{margin-bottom:0}
 .pc .stat b{font-size:24px}
+.qinf{font-size:13px;color:var(--mut);margin-bottom:8px}.qinf b{color:var(--tx)}
+.qdisp{background:var(--pendbg);border-radius:12px;padding:10px 14px;text-align:right;min-height:68px}
+#qexp{font-size:15px;color:var(--mut);min-height:20px;word-break:break-all}#qres{font-size:30px;font-weight:700}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.kp button{padding:13px 0;font-size:21px;background:#fff;color:var(--tx);border:1px solid var(--bd)}
+.kp button.op{color:var(--blue)}.kp button.eq{grid-row:span 2;background:var(--blue);color:#fff;border-color:var(--blue)}.kp button.z{grid-column:span 2}
 .sres{margin-top:8px;max-height:34vh;overflow:auto}
 .sres .none{color:var(--mut);font-size:13px;padding:4px 0}
 .sr{display:block;width:100%;text-align:left;background:#fff;color:var(--tx);border:1px solid var(--bd);margin-bottom:6px;font-weight:500;padding:10px 12px;font-size:14px}
@@ -92,6 +98,7 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 <p class="sub" id="sub">Importe o saldo do sistema e digite o físico.</p>
 <div class="updrow"><button class="sec" id="upd">Atualizar app</button><span id="updmsg"></span></div>
 <div style="margin:-4px 0 12px"><span id="sync" class="syncs"></span></div>
+<button class="sec hide" id="pcoff" style="margin:0 0 12px">Sair do modo painel</button>
 <details class="card" id="syncd"><summary>Sincronização com o PC</summary>
 <label>Código da contagem (o mesmo no PC e no celular)</label>
 <input type="text" id="scode" placeholder="ex.: loja10-k7q2m9x4" autocapitalize="off" autocomplete="off" autocorrect="off">
@@ -131,10 +138,16 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 <button class="sec more hide" id="more">Carregar mais</button>
 <div class="dock"><button id="bscan">Escanear</button><button class="sec" id="xls">Exportar</button><button class="sec" id="rst">Nova</button></div>
 <div id="scan" class="ov hide"><video id="vid" playsinline muted></video><div class="reticle"></div><div class="sbar" id="sm"></div><div class="sctl"><input type="text" id="man" placeholder="Digitar código"><button id="mok">OK</button><button class="sec hide" id="undo">-1</button><button class="sec" id="cls">Fechar</button></div></div>
+<div id="qm" class="ov2 hide"><div class="mbox" style="max-height:96vh;overflow:auto"><div class="ncode" id="qc"></div><div class="desc" id="qdsc" style="margin:2px 0 6px"></div><div class="qinf" id="qinf"></div>
+<div class="qdisp"><div id="qexp"></div><div id="qres">0</div></div>
+<div class="kp" id="kp"><button class="" data-k="C">C</button><button class="op" data-k="/">÷</button><button class="op" data-k="*">×</button><button class="op" data-k="B">⌫</button><button class="" data-k="7">7</button><button class="" data-k="8">8</button><button class="" data-k="9">9</button><button class="op" data-k="-">−</button><button class="" data-k="4">4</button><button class="" data-k="5">5</button><button class="" data-k="6">6</button><button class="op" data-k="+">+</button><button class="" data-k="1">1</button><button class="" data-k="2">2</button><button class="" data-k="3">3</button><button class="eq" data-k="=">=</button><button class="z" data-k="0">0</button><button class="" data-k=".">,</button></div>
+<div class="err" id="qerr" style="margin:0 0 6px"></div>
+<div class="btns" style="margin-top:6px"><button class="sec" id="qno">Cancelar</button><button class="sec" id="qset">Definir total</button><button id="qadd">Somar</button></div>
+</div></div>
 <div id="newm" class="ov2 hide"><div class="mbox" style="max-height:92vh;overflow:auto"><h2 id="nt">Código não cadastrado</h2><div class="ncode" id="nc"></div>
 <label>Procurar o produto pela descrição</label><input type="text" id="sq" placeholder="Ex.: tinta branca 18" autocomplete="off"><div class="sres" id="sres"></div>
 <div class="btns"><button class="sec" id="nno">Ignorar</button><button class="sec" id="ntog">Cadastrar item novo</button></div>
-<div id="nform" class="hide"><label>Descrição</label><input type="text" id="nd" placeholder="Ex.: Tinta branca 18L"><div class="two"><div><label>Saldo sistema</label><input type="text" inputmode="decimal" id="ns" value="0"></div><div><label>Físico contado</label><input type="text" inputmode="decimal" id="nf" value="1"></div></div><div class="btns"><button id="nok">Cadastrar</button></div></div>
+<div id="nform" class="hide"><label>Descrição</label><input type="text" id="nd" placeholder="Ex.: Tinta branca 18L"><div class="two"><div><label>Saldo sistema</label><input type="text" inputmode="decimal" id="ns" value="0"></div><div><label>Quantidade contada</label><input type="text" inputmode="decimal" id="nf" placeholder="0"></div></div><div class="btns"><button id="nok">Cadastrar</button></div></div>
 </div></div>
 </div>
 </div>
@@ -144,7 +157,7 @@ var raw=[],items=[],KEY="contador_estoque_v1",flt="all",lim=60,PAGE=60;
 var $=function(i){return document.getElementById(i)};
 var skipped={},DBURL=String(window.CTL_DB||"").replace(/\/+$/,""),DB={},Q=[],tm={},idxK={},importing=false,es=null,rcT=null;
 var CODE=(function(){try{return localStorage.getItem("ctl_code")||""}catch(e){return ""}})();
-var PC=(function(){try{if(/#painel/.test(location.hash))localStorage.setItem("ctl_pc","1");return localStorage.getItem("ctl_pc")==="1"}catch(e){return false}})();
+var PC=(function(){try{if(/#painel/.test(location.hash))localStorage.setItem("ctl_pc","1");return localStorage.getItem("ctl_pc")==="1"&&!(window.matchMedia&&matchMedia("(pointer:coarse)").matches)}catch(e){return false}})();
 var SYNC=/^https:\/\/.+/.test(DBURL)&&!/SEU-PROJETO/.test(DBURL)&&CODE.length>=8;
 function num(v){if(typeof v==="number")return v;if(v==null||v==="")return NaN;var s=String(v).trim().replace(/\s/g,"");if(/,\d{1,3}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)}
 function fmt(n){return isNaN(n)?"":n.toLocaleString("pt-BR",{maximumFractionDigits:3})}
@@ -323,36 +336,39 @@ function startScan(){
  }).catch(function(e){if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$("sm").textContent=camErr(e)});
 }
 function loop(){if(!scanning)return;if(!paused){det.detect($("vid")).then(function(r){if(r.length)onCode(r[0].rawValue)}).catch(function(){})}setTimeout(loop,200)}
+var blockCode="",blockT=0,lastOp=null;
 function onCode(code){
- code=String(code).trim();if(!code)return;
- var t=Date.now();if(paused||(code===lastCode&&t-lastT<1500))return;
- lastCode=code;lastT=t;
+ code=String(code).trim();if(!code||paused)return;
+ var t=Date.now();
+ if(code===blockCode){var g=t-blockT;blockT=t;if(g<1500)return}
+ blockCode=code;blockT=t;
  var i=find(code);
- if(i>=0){var it=items[i];mutInc(i,1);beep(true);lastIdx=i;
-  $("sm").innerHTML='<b>'+esc(it.cod)+'</b> '+esc(it.desc)+'<br>Contado: <b>'+it.phy+'</b> | Sistema: '+fmt(it.sys);$("undo").classList.remove("hide")}
- else{paused=true;beep(false);openMiss(code,"")}
+ if(i>=0){beep(true);openQty(i,"")}
+ else{beep(false);openMiss(code,"")}
 }
 function stopScan(){
  scanning=false;paused=false;
  if(zx){try{zx.reset()}catch(e){}zx=null}
  if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
- $("scan").classList.add("hide");$("newm").classList.add("hide");$("undo").classList.add("hide");render();
+ $("scan").classList.add("hide");$("newm").classList.add("hide");$("qm").classList.add("hide");$("undo").classList.add("hide");render();
 }
 $("bscan").onclick=startScan;
 $("cls").onclick=stopScan;
-$("mok").onclick=function(){var v=$("man").value.trim();$("man").value="";lastCode="";if(!v)return;if(/[^0-9]/.test(v)&&find(v)<0){paused=true;beep(false);openMiss("",v)}else onCode(v)};
+$("mok").onclick=function(){var v=$("man").value.trim();$("man").value="";blockCode="";if(!v)return;if(/[^0-9]/.test(v)&&find(v)<0){paused=true;beep(false);openMiss("",v)}else onCode(v)};
 $("man").onkeydown=function(e){if(e.key==="Enter")$("mok").onclick()};
 $("undo").onclick=function(){
- if(lastIdx<0)return;var it=items[lastIdx];mutInc(lastIdx,-1);$("sm").innerHTML='Desfeito: <b>'+esc(it.cod)+'</b><br>Contado: '+(it.phy||0);
+ if(!lastOp)return;var o=lastOp,it=items[o.i];
+ if(o.set)mutSet(o.i,o.prev);else mutInc(o.i,-o.d);
+ lastOp=null;$("sm").innerHTML='Desfeito: <b>'+esc(it.cod)+'</b><br>Contado: '+(it.phy||0);$("undo").classList.add("hide");
 };
 function openMiss(code,query){
  paused=true;pend=code||"";
  $("nc").textContent=code||"";$("nt").textContent=code?"Código não cadastrado":"Buscar produto";
- $("sq").value=query||"";$("nd").value=query||"";$("ns").value="0";$("nf").value="1";
+ $("sq").value=query||"";$("nd").value=query||"";$("ns").value="0";$("nf").value="";
  $("nform").classList.add("hide");renderRes();$("newm").classList.remove("hide");
  setTimeout(function(){try{$("sq").focus()}catch(e){}},80);
 }
-function closeNew(){$("newm").classList.add("hide");try{$("sq").blur()}catch(e){}paused=false;lastT=Date.now()}
+function closeNew(){$("newm").classList.add("hide");try{$("sq").blur()}catch(e){}paused=false;lastT=Date.now();blockT=Date.now()}
 function renderRes(){
  var qw=sn($("sq").value).split(" ").filter(Boolean),h="",n=0;
  if(!qw.length){$("sres").innerHTML='<div class="none">Digite parte do nome para localizar o produto.</div>';return}
@@ -367,18 +383,77 @@ $("sres").onclick=function(e){var b=e.target.closest?e.target.closest(".sr"):nul
 function pick(i){
  var it=items[i];
  if(pend){it.bars=it.bars||[];var n=norm(pend);if(norm(it.cod)!==n&&norm(it.bar||"")!==n&&it.bars.map(function(x){return norm(x)}).indexOf(n)<0){it.bars.push(pend);if(SYNC)qOp("vinc/"+enc(kOf(pend)),JSON.stringify({b:pend,k:K(it)}))}}
- mutInc(i,1);beep(true);lastIdx=i;
- $("sm").innerHTML='<b>'+esc(it.cod)+'</b> '+esc(it.desc)+'<br>Contado: <b>'+it.phy+'</b> | Sistema: '+fmt(it.sys)+(pend?'<br>Código de barras vinculado a este produto.':'');
- $("undo").classList.remove("hide");closeNew();
+ var note=pend?"Código de barras vinculado a este produto.":"";
+ closeNew();openQty(i,note);
 }
 $("ntog").onclick=function(){$("nform").classList.toggle("hide")};
 $("nok").onclick=function(){
  var cod=pend||("NOVO-"+String(Date.now()).slice(-6));
  items.push({cod:cod,desc:$("nd").value.trim()||"(sem descrição)",sys:num($("ns").value)||0,phy:String(num($("nf").value)||0),bar:"",novo:true});
  lastIdx=items.length-1;save();newSync(items[lastIdx]);
- $("sm").innerHTML='Cadastrado: <b>'+esc(cod)+'</b>';$("undo").classList.remove("hide");closeNew();
+ $("sm").innerHTML='Cadastrado: <b>'+esc(cod)+'</b>';lastOp=null;$("undo").classList.add("hide");closeNew();
 };
 $("nno").onclick=closeNew;
+
+/* ---------- Quantidade + calculadora ---------- */
+var qi=-1,qx="";
+function evalX(x){
+ var tk=x.match(/\d+\.?\d*|\.\d+|[+\-*\/]/g);if(!tk)return NaN;
+ var a=[],i=0,isOp=function(t){return /^[+\-*\/]$/.test(t)};
+ while(i<tk.length){
+  var t=tk[i];
+  if(isOp(t)){
+   var prevOp=a.length===0||typeof a[a.length-1]==="string";
+   if(t==="-"&&prevOp&&i+1<tk.length&&!isOp(tk[i+1])){a.push(-parseFloat(tk[i+1]));i+=2;continue}
+   if(prevOp){i++;continue}
+   a.push(t);i++;continue;
+  }
+  a.push(parseFloat(t));i++;
+ }
+ while(a.length&&typeof a[a.length-1]==="string")a.pop();
+ if(!a.length)return NaN;
+ var b=[a[0]];
+ for(i=1;i<a.length;i+=2){var op=a[i],n=a[i+1];if(op==="*")b[b.length-1]*=n;else if(op==="/")b[b.length-1]/=n;else{b.push(op);b.push(n)}}
+ var r=b[0];for(i=1;i<b.length;i+=2)r=b[i]==="+"?r+b[i+1]:r-b[i+1];
+ return isFinite(r)?Math.round(r*1e6)/1e6:NaN;
+}
+function qShow(){
+ var v=evalX(qx);
+ $("qexp").textContent=qx?qx.replace(/\*/g,"×").replace(/\//g,"÷").replace(/\./g,",").replace(/-/g,"−"):"\u00a0";
+ $("qres").textContent=qx?(isNaN(v)?"—":fmt(v)):"0";
+ $("qerr").textContent="";
+}
+function openQty(i,note){
+ paused=true;qi=i;qx="";var it=items[i];
+ $("qc").textContent=it.cod;$("qdsc").textContent=it.desc;
+ $("qinf").innerHTML='Sistema: <b>'+fmt(it.sys)+'</b> &nbsp;|&nbsp; Já contado: <b>'+(it.phy===""?"0":esc(it.phy))+'</b>'+(note?'<br>'+esc(note):'');
+ qShow();$("qm").classList.remove("hide");
+}
+function closeQ(){$("qm").classList.add("hide");paused=false;blockT=Date.now()}
+function qDone(html){closeQ();$("sm").innerHTML=html;$("undo").classList.remove("hide");beep(true)}
+$("kp").onclick=function(e){
+ var k=e.target.getAttribute?e.target.getAttribute("data-k"):null;if(k==null)return;
+ var last=qx.slice(-1),isOp=/^[+\-*\/]$/.test(k);
+ if(k==="C")qx="";
+ else if(k==="B")qx=qx.slice(0,-1);
+ else if(k==="="){var v=evalX(qx);if(!isNaN(v))qx=String(v)}
+ else if(isOp){if(!qx){if(k==="-")qx="-"}else if(/[+\-*\/]/.test(last))qx=qx.slice(0,-1)+k;else qx+=k}
+ else if(k==="."){var seg=qx.split(/[+\-*\/]/).pop();if(seg.indexOf(".")<0)qx+=(seg===""?"0.":".")}
+ else qx+=k;
+ if(qx.length>40)qx=qx.slice(0,40);
+ qShow();
+};
+$("qadd").onclick=function(){
+ var v=evalX(qx);if(isNaN(v)||v===0){$("qerr").textContent="Digite a quantidade para somar.";return}
+ var it=items[qi];mutInc(qi,v);lastIdx=qi;lastOp={i:qi,d:v};
+ qDone('<b>'+esc(it.cod)+'</b> '+esc(it.desc)+'<br>Somado: <b>'+(v>0?"+":"")+fmt(v)+'</b> | Contado: <b>'+(it.phy||0)+'</b> | Sistema: '+fmt(it.sys));
+};
+$("qset").onclick=function(){
+ var v=evalX(qx);if(isNaN(v)||v<0){$("qerr").textContent="Digite o total contado (zero ou mais).";return}
+ var it=items[qi],prev=it.phy;mutSet(qi,String(v));lastIdx=qi;lastOp={i:qi,set:true,prev:prev};
+ qDone('<b>'+esc(it.cod)+'</b> '+esc(it.desc)+'<br>Total definido: <b>'+fmt(v)+'</b> | Sistema: '+fmt(it.sys));
+};
+$("qno").onclick=closeQ;
 
 /* ---------- Sincronização (Firebase Realtime Database, via REST) ---------- */
 function kOf(c){return String(c==null?"":c).replace(/[.$#\[\]\/\u0000-\u001f]/g,"_").slice(0,200)||"_"}
@@ -417,7 +492,7 @@ function mutSet(i,val){
  tm[i]=setTimeout(function(){delete tm[i];var n=num(val);qOp("cont/"+enc(K(it)),(val===""||isNaN(n))?"null":String(n))},500);
 }
 function mutInc(i,d){
- var it=items[i],n=(num(it.phy)||0)+d;it.phy=n>0?String(n):"";save();
+ var it=items[i],n=Math.round(((num(it.phy)||0)+d)*1e6)/1e6;it.phy=n>0?String(n):"";save();
  if(!SYNC)return;
  var p="cont/"+enc(K(it));
  if(n>0)qOp(p,JSON.stringify({".sv":{"increment":d}}));else qOp(p,"null");
@@ -527,11 +602,12 @@ $("ssave").onclick=function(){
  location.reload();
 };
 $("pcmode").onchange=function(){lsSet("ctl_pc",this.checked?"1":"");if(!this.checked){try{history.replaceState(null,"",location.pathname)}catch(e){}}location.reload()};
+$("pcoff").onclick=function(){lsSet("ctl_pc","");try{history.replaceState(null,"",location.pathname)}catch(e){}location.reload()};
 function initUI(){
  $("pcmode").checked=PC;$("scode").value=CODE;
  if(!DBURL||/SEU-PROJETO/.test(DBURL))$("serr").textContent="Falta configurar o arquivo config.js com o endereço do Firebase.";
  if(PC){
-  document.body.classList.add("pc");PAGE=200;lim=200;flt="div";
+  document.body.classList.add("pc");$("pcoff").classList.remove("hide");PAGE=200;lim=200;flt="div";
   [].forEach.call($("chips").children,function(c){c.classList.toggle("on",c.getAttribute("data-f")==="div")});
   $("bscan").classList.add("hide");
   $("sub").textContent=SYNC?"Painel ao vivo: a contagem vem dos celulares.":"Painel";
