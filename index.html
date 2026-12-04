@@ -90,6 +90,7 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 .motl{display:grid;gap:8px;margin:8px 0}.motl button{text-align:left;padding:12px 14px}
 .motb{margin-top:8px;width:100%;text-align:left;font-size:13px;padding:9px 12px}
 .motb.need{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}.motb.ok{background:var(--okbg);color:var(--ok);border:1px solid transparent}
+#hl{max-height:52vh;overflow:auto;margin:8px 0}.hi{padding:9px 0;border-bottom:1px solid var(--bd);font-size:13px}.ht{font-size:11px;color:var(--mut)}.hr{color:var(--mut)}
 .sres{margin-top:8px;max-height:34vh;overflow:auto}
 .sres .none{color:var(--mut);font-size:13px;padding:4px 0}
 .sr{display:block;width:100%;text-align:left;background:#fff;color:var(--tx);border:1px solid var(--bd);margin-bottom:6px;font-weight:500;padding:10px 12px;font-size:14px}
@@ -100,7 +101,7 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 <div class="wrap">
 <h1>Controlador 10</h1>
 <p class="sub" id="sub">Importe o saldo do sistema e digite o físico.</p>
-<div class="updrow"><button class="sec" id="upd">Atualizar app</button><span id="updmsg"></span></div>
+<div class="updrow"><button class="sec" id="upd">Atualizar app</button><button class="sec" id="hbtn">Histórico</button><span id="updmsg"></span></div>
 <div style="margin:-4px 0 6px"><span id="sync" class="syncs"></span></div>
 <div id="who" style="font-size:12px;color:var(--mut);margin:0 0 12px"></div>
 <button class="sec hide" id="pcoff" style="margin:0 0 12px">Sair do modo painel</button>
@@ -167,6 +168,10 @@ details.card summary{cursor:pointer;font-weight:600;color:var(--blue)}
 </div>
 </div>
 
+<div id="hm" class="ov2 hide"><div class="mbox" style="max-height:94vh;overflow:auto"><h2 style="margin:0 0 4px;font-size:17px">Histórico de movimentação</h2><div class="qinf" id="hinf"></div>
+<input type="text" id="hq" placeholder="Buscar produto ou pessoa" autocomplete="off">
+<div id="hl"></div>
+<div class="btns"><button class="sec" id="hc">Fechar</button><button class="sec" id="hcp">Copiar</button><button id="hrf">Atualizar</button></div></div></div>
 <div id="mtm" class="ov2 hide"><div class="mbox" style="max-height:94vh;overflow:auto"><h2 style="margin:0 0 4px;font-size:17px">Motivo da divergência</h2><div class="qinf" id="mti"></div>
 <div class="motl" id="mtl"></div>
 <label>Outro motivo</label><input type="text" id="mto" maxlength="80" placeholder="Descreva o motivo" autocomplete="off">
@@ -247,7 +252,7 @@ $("gen").onclick=function(){
  lsSet(KMAP,JSON.stringify({cod:nm(a),desc:nm(b),qtd:nm(c),bar:nm(d)}));
  $("err").textContent="";
  if(SYNC&&PC){publishList(list);return}
- var msg=applyList(list,pendSig);pendSig="";$("updmsg").textContent=msg;
+ var msg=applyList(list,pendSig);logMov("import",null,{v:list.length});pendSig="";$("updmsg").textContent=msg;
 };
 function show(){$("up").classList.add("hide");$("list").classList.remove("hide");lim=PAGE;render()}
 function st(it){
@@ -289,7 +294,7 @@ function stats(){
 }
 $("tb").addEventListener("input",function(e){
  var i=e.target.getAttribute("data-i");if(i===null)return;
- var it=items[i];mutSet(+i,e.target.value.trim());
+ var it=items[i];if(hp[i]===undefined)hp[i]=it.phy;mutSet(+i,e.target.value.trim());clearTimeout(tmh[i]);tmh[i]=setTimeout(function(){var pv=hp[i];delete hp[i];logMov("ajuste",it,{v:it.phy===""?"vazio":it.phy,p:pv})},900);
  var s=st(it);
  $("r"+i).className="it "+s[1];
  var d=$("d"+i);d.className="diff "+s[1];d.textContent=diffTxt(it);
@@ -416,7 +421,7 @@ $("mok").onclick=function(){var v=$("man").value.trim();$("man").value="";blockC
 $("man").onkeydown=function(e){if(e.key==="Enter")$("mok").onclick()};
 $("undo").onclick=function(){
  if(!lastOp)return;var o=lastOp,it=items[o.i];
- if(o.set)mutSet(o.i,o.prev);else mutInc(o.i,-o.d);
+ if(o.set)mutSet(o.i,o.prev);else mutInc(o.i,-o.d);logMov("desfez",it,{r:it.phy||0});
  lastOp=null;$("sm").innerHTML='Desfeito: <b>'+esc(it.cod)+'</b><br>Contado: '+(it.phy||0);$("undo").classList.add("hide");
 };
 function openMiss(code,query){
@@ -440,7 +445,7 @@ $("sq").oninput=renderRes;
 $("sres").onclick=function(e){var b=e.target.closest?e.target.closest(".sr"):null;if(!b)return;pick(+b.getAttribute("data-i"))};
 function pick(i){
  var it=items[i];
- if(pend){it.bars=it.bars||[];var n=norm(pend);if(norm(it.cod)!==n&&norm(it.bar||"")!==n&&it.bars.map(function(x){return norm(x)}).indexOf(n)<0){it.bars.push(pend);if(SYNC)qOp("vinc/"+enc(kOf(pend)),JSON.stringify({b:pend,k:K(it)}))}}
+ if(pend){it.bars=it.bars||[];var n=norm(pend);if(norm(it.cod)!==n&&norm(it.bar||"")!==n&&it.bars.map(function(x){return norm(x)}).indexOf(n)<0){it.bars.push(pend);logMov("vinculo",it,{v:pend});if(SYNC)qOp("vinc/"+enc(kOf(pend)),JSON.stringify({b:pend,k:K(it)}))}}
  var note=pend?"Código de barras vinculado a este produto.":"";
  closeNew();openQty(i,note);
 }
@@ -448,7 +453,7 @@ $("ntog").onclick=function(){$("nform").classList.toggle("hide")};
 $("nok").onclick=function(){
  var cod=pend||("NOVO-"+String(Date.now()).slice(-6));
  items.push({cod:cod,desc:$("nd").value.trim()||"(sem descrição)",sys:num($("ns").value)||0,phy:String(num($("nf").value)||0),bar:"",novo:true});
- lastIdx=items.length-1;save();newSync(items[lastIdx]);
+ lastIdx=items.length-1;save();newSync(items[lastIdx]);logMov("cadastro",items[lastIdx],{v:items[lastIdx].phy});
  $("sm").innerHTML='Cadastrado: <b>'+esc(cod)+'</b>';lastOp=null;$("undo").classList.add("hide");closeNew();
 };
 $("nno").onclick=closeNew;
@@ -503,12 +508,12 @@ $("kp").onclick=function(e){
 };
 $("qadd").onclick=function(){
  var v=evalX(qx);if(isNaN(v)||v===0){$("qerr").textContent="Digite a quantidade para somar.";return}
- var it=items[qi];mutInc(qi,v);lastIdx=qi;lastOp={i:qi,d:v};
+ var it=items[qi];mutInc(qi,v);lastIdx=qi;lastOp={i:qi,d:v};logMov("soma",it,{v:v,r:it.phy||0});
  qDone('<b>'+esc(it.cod)+'</b> '+esc(it.desc)+'<br>Somado: <b>'+(v>0?"+":"")+fmt(v)+'</b> | Contado: <b>'+(it.phy||0)+'</b> | Sistema: '+fmt(it.sys));
 };
 $("qset").onclick=function(){
  var v=evalX(qx);if(isNaN(v)||v<0){$("qerr").textContent="Digite o total contado (zero ou mais).";return}
- var it=items[qi],prev=it.phy;mutSet(qi,String(v));lastIdx=qi;lastOp={i:qi,set:true,prev:prev};
+ var it=items[qi],prev=it.phy;mutSet(qi,String(v));lastIdx=qi;lastOp={i:qi,set:true,prev:prev};logMov("total",it,{v:v,p:prev});
  qDone('<b>'+esc(it.cod)+'</b> '+esc(it.desc)+'<br>Total definido: <b>'+fmt(v)+'</b> | Sistema: '+fmt(it.sys));
  if(needMot(it))openMot(qi);
 };
@@ -524,15 +529,15 @@ function pendTxt(){return Q.length?" • "+Q.length+" pendente"+(Q.length>1?"s":
 function live(){setStat(Q.length?"Enviando"+pendTxt():"Ao vivo • "+new Date().toLocaleTimeString("pt-BR"),"on")}
 function saveQ(){lsSet("ctl_q",JSON.stringify(Q))}
 var flushing=false,flushT=null;
-function qOp(p,b){
+function qOp(p,b,h){
  if(!SYNC)return;
  if(b.indexOf(".sv")<0)Q=Q.filter(function(o,i){return o.p!==p||(i===0&&flushing)});
- Q.push({p:p,b:b});saveQ();flushQ();
+ Q.push({p:p,b:b,h:h?1:0});saveQ();flushQ();
 }
 function flushQ(){
  if(!SYNC||flushing||!Q.length)return;
  flushing=true;var op=Q[0];
- fetch(base()+"/"+op.p+".json",{method:"PUT",body:op.b}).then(function(r){
+ fetch((op.h?histBase():base())+"/"+op.p+".json",{method:"PUT",body:op.b}).then(function(r){
   if(!r.ok){var e=new Error("http");e.status=r.status;throw e}
   Q.shift();saveQ();flushing=false;
   var m=/^cont\/(.+)$/.exec(op.p);
@@ -654,7 +659,7 @@ function publishList(list){
  $("err").textContent="";$("updmsg").textContent="Enviando relatório…";
  fetch(base()+".json",{method:"PATCH",body:JSON.stringify(body)}).then(function(r){
   if(!r.ok)throw new Error("erro "+r.status);
-  importing=false;$("up").classList.add("hide");$("file").value="";$("map").classList.add("hide");
+  logMov("import",null,{v:list.length,m:keep?"manteve as contagens":"zerou as contagens"});importing=false;$("up").classList.add("hide");$("file").value="";$("map").classList.add("hide");
   $("updmsg").textContent="Relatório enviado: "+list.length+" itens. Os celulares atualizam sozinhos.";
  }).catch(function(e){$("updmsg").textContent="";$("err").textContent="Não consegui enviar: "+(e&&e.message?e.message:"sem conexão")});
 }
@@ -693,6 +698,61 @@ function startSync(){
  document.addEventListener("visibilitychange",function(){if(!document.hidden){connect();flushQ();beat()}});
 }
 
+/* ---------- Histórico de movimentação ---------- */
+var HIST=[],hp={},tmh={},hData=[],hMsg="",hTimer=null;
+try{HIST=JSON.parse(lsGet("ctl_hist")||"[]")}catch(e){HIST=[]}
+function histBase(){return DBURL+"/salas/"+CODE+"_h"}
+function logMov(a,it,x){
+ var t=Date.now(),e={t:t,u:ME||(PC?"PC":"?"),a:a};
+ if(it){e.c=it.cod;e.d=it.desc}
+ if(x)for(var k in x)if(x[k]!==undefined&&x[k]!==null&&x[k]!=="")e[k]=x[k];
+ HIST.push(e);if(HIST.length>300)HIST=HIST.slice(-300);
+ lsSet("ctl_hist",JSON.stringify(HIST));
+ if(SYNC)qOp(("0000000"+t.toString(36)).slice(-8)+"-"+DEV+Math.random().toString(36).slice(2,6),JSON.stringify(e),true);
+}
+function hLabel(e){
+ var pv=e.p==null?" (antes: sem contagem)":" (antes "+e.p+")";
+ switch(e.a){
+  case "soma":return "Somou "+(+e.v>0?"+":"")+fmt(+e.v);
+  case "total":return "Definiu o total: "+e.v+pv;
+  case "ajuste":return "Alterou para "+e.v+pv;
+  case "desfez":return "Desfez a última contagem";
+  case "motivo":return e.v?"Motivo: "+e.v:"Motivo removido";
+  case "cadastro":return "Cadastrou item novo (qtd "+(e.v||0)+")";
+  case "vinculo":return "Vinculou o código de barras "+e.v;
+  case "import":return "Importou relatório: "+e.v+" itens"+(e.m?" ("+e.m+")":"");
+  default:return String(e.a||"");
+ }
+}
+function hWhen(t){try{return new Date(+t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}catch(x){return ""}}
+function hFiltered(){
+ var q=$("hq").value.trim().toLowerCase();
+ return hData.filter(function(e){return !q||(String(e.u||"")+" "+(e.d||"")+" "+(e.c||"")+" "+hLabel(e)).toLowerCase().indexOf(q)>=0});
+}
+function paintHist(){
+ var L=hFiltered();
+ $("hinf").textContent=(hMsg||("Últimas "+hData.length+" movimentações, da mais nova para a mais antiga."));
+ $("hl").innerHTML=L.length?L.map(function(e){
+  return '<div class="hi"><div class="ht">'+esc(hWhen(e.t))+' · '+esc(e.u||"?")+'</div><div>'+esc(hLabel(e))+(e.c?' — <b>'+esc(e.d||"")+'</b> ['+esc(e.c)+']':'')+(e.r!=null?'<span class="hr"> → total '+esc(e.r)+'</span>':'')+'</div></div>';
+ }).join(""):'<div class="hi" style="color:var(--mut)">Nenhuma movimentação encontrada.</div>';
+}
+function loadHist(){
+ if(!SYNC){hData=HIST.slice().reverse();hMsg="";paintHist();return}
+ fetch(histBase()+'.json?orderBy=%22%24key%22&limitToLast=300').then(function(r){if(!r.ok)throw new Error("http");return r.json()}).then(function(o){
+  hData=Object.keys(o||{}).sort().map(function(k){return o[k]}).reverse();hMsg="";paintHist();
+ }).catch(function(){hData=HIST.slice().reverse();hMsg="Sem conexão: mostrando só as movimentações deste aparelho.";paintHist()});
+}
+function closeHist(){$("hm").classList.add("hide");clearInterval(hTimer);hTimer=null}
+$("hbtn").onclick=function(){$("hq").value="";$("hm").classList.remove("hide");loadHist();clearInterval(hTimer);hTimer=setInterval(loadHist,8000)};
+$("hc").onclick=closeHist;
+$("hrf").onclick=loadHist;
+$("hq").oninput=paintHist;
+$("hcp").onclick=function(){
+ var t=hFiltered().map(function(e){return hWhen(e.t)+" - "+(e.u||"?")+": "+hLabel(e)+(e.c?" - "+(e.d||"")+" ["+e.c+"]":"")}).join("\n");
+ var done=function(){$("hinf").textContent="Copiado!"};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done).catch(function(){$("hinf").textContent="Não foi possível copiar."});else $("hinf").textContent="Não foi possível copiar neste aparelho.";
+};
+
 /* ---------- Motivo da divergência ---------- */
 var MOTS=["Quebra / avaria","Produto vencido","Perda ou furto","Erro de lançamento (entrada/saída)","Venda não baixada no sistema","Transferência entre lojas","Produto em outro local","Contagem a conferir"],mi=-1;
 function needMot(it){return st(it)[0]==="Divergente"&&!it.mot}
@@ -710,7 +770,7 @@ function openMot(i){
  $("mtm").classList.remove("hide");
 }
 function setMot(i,v){
- var it=items[i];v=String(v||"").trim().replace(/\s+/g," ").slice(0,80);it.mot=v;save();
+ var it=items[i];v=String(v||"").trim().replace(/\s+/g," ").slice(0,80);it.mot=v;save();logMov("motivo",it,{v:v});
  if(SYNC){var k=K(it);DB.motivos=DB.motivos||{};if(v)DB.motivos[k]=v;else delete DB.motivos[k];qOp("motivos/"+enc(k),v?JSON.stringify(v):"null")}
  updMot(i);stats();if(flt==="nomot")renderSoon();
 }
